@@ -4,7 +4,7 @@ Tags: paid memberships pro, vat, eu vat, payment gateway, merchant of record
 Requires at least: 6.5
 Tested up to: 6.5
 Requires PHP: 8.1
-Stable tag: 0.4.0
+Stable tag: 0.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -46,6 +46,9 @@ Cards, PayPal, iDEAL, Apple Pay, SEPA, and a growing list — Vatly enables them
 GitHub: https://github.com/vatly/vatly-pmpro/issues
 
 == Changelog ==
+
+= 0.4.1 =
+* Fixed: `order.paid` webhooks in a currency without 2 decimals failed, so no order was written: JPY (0 decimals) and BHD, KWD, OMR and TND (3 decimals). Order amounts are now stored with the currency's own decimals. Earlier builds stored JPY orders at 100 times the amount and cut the third decimal off BHD, KWD, OMR and TND orders; those orders are not rewritten. EUR and USD orders are unchanged. Requires vatly-api-php 0.1.0-alpha.45.
 
 = 0.4.0 =
 * Works next to the PMPro VAT Tax add-on. On checkouts paid with Vatly, the add-on's country and VAT number fields, its checks, its tax and its price note are skipped; checkouts with other gateways still use it. An admin notice says so while the add-on is active.
