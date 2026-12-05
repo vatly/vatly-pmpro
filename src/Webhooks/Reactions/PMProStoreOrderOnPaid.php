@@ -181,11 +181,11 @@ class PMProStoreOrderOnPaid implements WebhookReactionInterface {
 			vatlyId: $event->orderId,
 			customerId: $event->customerId,
 			status: 'paid',
-			total: $event->total->toCents(),
+			total: $event->total->toMinorUnits(),
 			currency: $event->total->currency,
 			invoiceNumber: $event->invoiceNumber,
 			paymentMethod: $event->paymentMethod,
-			subtotal: $event->subtotal->toCents(),
+			subtotal: $event->subtotal->toMinorUnits(),
 			taxSummary: $event->taxSummary,
 			hostCustomerId: $host_customer_id,
 			testmode: $event->testmode,
@@ -246,11 +246,11 @@ class PMProStoreOrderOnPaid implements WebhookReactionInterface {
 	private function update_payload( OrderPaid $event ): UpdateOrderData {
 		return new UpdateOrderData(
 			status: 'paid',
-			total: $event->total->toCents(),
+			total: $event->total->toMinorUnits(),
 			currency: $event->total->currency,
 			invoiceNumber: $event->invoiceNumber,
 			paymentMethod: $event->paymentMethod,
-			subtotal: $event->subtotal->toCents(),
+			subtotal: $event->subtotal->toMinorUnits(),
 			taxSummary: $event->taxSummary,
 		);
 	}
