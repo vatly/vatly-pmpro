@@ -17,6 +17,11 @@ use Vatly\API\Webhooks\Events\SubscriptionStarted;
 use Vatly\PMPro\Repositories\OrderModel;
 use Vatly\PMPro\Tests\TestCase;
 use Vatly\PMPro\Webhooks\Reactions\PMProStoreOrderOnPaid;
+use Vatly\API\Webhooks\WebhookEventFactory;
+use Vatly\Fluent\Contracts\EventDispatcherInterface;
+use Vatly\Fluent\Contracts\WebhookCallRepositoryInterface;
+use Vatly\Fluent\Webhooks\WebhookProcessor;
+use Vatly\PMPro\Repositories\OrderRepository;
 
 /**
  * @covers \Vatly\PMPro\Webhooks\Reactions\PMProStoreOrderOnPaid
@@ -210,6 +215,109 @@ class PMProStoreOrderOnPaidTest extends TestCase {
 		$rig['reaction']->handle( $this->orderPaid( 'ord_x' ) );
 
 		$this->assertHookExpectations();
+	}
+
+	/**
+	 * A signed `order.paid` webhook lands in `pmpro_membership_orders` with the
+	 * currency's own decimals: EUR "99.00", JPY "1234", BHD "12.345".
+	 *
+	 * @dataProvider currencies
+	 */
+	public function test_order_paid_webhook_stores_decimals_of_its_currency(
+		string $currency,
+		string $total,
+		string $subtotal,
+		string $tax,
+	): void {
+		\Brain\Monkey\Functions\when( 'get_option' )->justReturn( 'EUR' );
+		$meta = [];
+		\Brain\Monkey\Functions\when( 'update_pmpro_membership_order_meta' )->alias(
+			static function ( int $id, string $key, $value ) use ( &$meta ): bool {
+				$meta[ $key ] = $value;
+
+				return true;
+			}
+		);
+		\Brain\Monkey\Functions\when( 'get_pmpro_membership_order_meta' )->justReturn( '' );
+
+		global $wpdb;
+		// Read back by store() after its insert; findByVatlyId() is stubbed below.
+		$wpdb->next_row = [ 'id' => 1, 'user_id' => 0, 'payment_transaction_id' => 'ord_minor', 'status' => 'success' ];
+		$orders = new class() extends OrderRepository {
+			public function findByVatlyId( string $vatlyId ): ?\Vatly\Fluent\Contracts\OrderInterface {
+				return null;
+			}
+		};
+
+		$bindings = \Mockery::mock( CustomerBindingRepository::class );
+		$bindings->shouldReceive( 'hostCustomerIdFor' )->andReturnNull();
+		$bindings->shouldReceive( 'record' );
+		$getOrder = \Mockery::mock( GetOrder::class );
+		$getOrder->shouldReceive( 'execute' )->andReturn( $this->apiOrder( 'ord_minor', [] ) );
+
+		$calls = \Mockery::mock( WebhookCallRepositoryInterface::class );
+		$calls->shouldReceive( 'record' );
+		$dispatcher = \Mockery::mock( EventDispatcherInterface::class );
+		$dispatcher->shouldReceive( 'dispatch' );
+
+		$money   = static fn ( string $value ): array => [ 'currency' => $currency, 'value' => $value ];
+		$payload = (string) json_encode( [
+			'id'         => 'webhook_event_minor',
+			'resource'   => 'webhook_event',
+			'eventName'  => 'order.paid',
+			'entityType' => 'order',
+			'entityId'   => 'ord_minor',
+			'testmode'   => true,
+			'createdAt'  => '2026-01-01T00:00:00Z',
+			'object'     => [
+				'id'                 => 'ord_minor',
+				'resource'           => 'order',
+				'customerId'         => 'cus_1',
+				'createdAt'          => '2026-01-01T00:00:00+00:00',
+				'testmode'           => true,
+				'status'             => 'paid',
+				'total'              => $money( $total ),
+				'subtotal'           => $money( $subtotal ),
+				'reversedSubtotal'   => $money( '0' ),
+				'refundableSubtotal' => $money( $subtotal ),
+				'invoiceNumber'      => null,
+				'paymentMethod'      => null,
+				'taxSummary'         => [ [
+					'taxRate' => [ 'name' => 'VAT', 'percentage' => 10.0, 'taxablePercentage' => 100.0 ],
+					'amount'  => $money( $tax ),
+				] ],
+				'metadata'           => null,
+				'lines'              => [],
+			],
+		] );
+		$timestamp = time();
+
+		( new WebhookProcessor(
+			new WebhookEventFactory( new VatlyApiClient() ),
+			$calls,
+			$dispatcher,
+			'secret',
+			reactions: [ new PMProStoreOrderOnPaid( $orders, $bindings, $getOrder ) ],
+		) )->handle( $payload, "t={$timestamp},v1=" . hash_hmac( 'sha256', $timestamp . '.' . $payload, 'secret' ) );
+
+		$inserts = array_values( array_filter( $wpdb->queries, static fn ( array $q ): bool => $q[0] === 'insert' ) );
+		self::assertCount( 1, $inserts );
+		[ , $data ] = $inserts[0][1];
+		self::assertSame( $total, $data['total'] );
+		self::assertSame( $subtotal, $data['subtotal'] );
+		self::assertSame( $tax, $data['tax'] );
+		self::assertSame( $currency, $meta['vatly_currency'] );
+	}
+
+	/**
+	 * @return array<string, array{string, string, string, string}>
+	 */
+	public static function currencies(): array {
+		return [
+			'EUR, unchanged'               => [ 'EUR', '99.00', '81.82', '17.18' ],
+			'JPY, not 100x'                => [ 'JPY', '1234', '1122', '112' ],
+			'BHD, all three decimals kept' => [ 'BHD', '12.345', '11.223', '1.122' ],
+		];
 	}
 
 	// --- helpers ---

@@ -29,6 +29,7 @@
     },
     "require": {
         "php": ">=8.1",
+        "vatly/vatly-api-php": "^0.1.0-alpha.45",
         "vatly/vatly-fluent-php": "^0.8.0-alpha.35"
     },
     "require-dev": {

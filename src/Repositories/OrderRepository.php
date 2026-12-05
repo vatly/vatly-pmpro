@@ -20,7 +20,8 @@ use Vatly\API\Types\TaxSummaryCollection;
  * - `subscription_transaction_id` = Vatly subscription id (if any, stamped by
  *   `WriteOrderRowOnPaid` after this repo has written the order row)
  *
- * Fluent represents money in cents (int); PMPro stores decimals in DB columns.
+ * Fluent represents money as integer minor units (cents for EUR, yen for JPY,
+ * fils for BHD); PMPro stores decimals in DB columns.
  * Conversions live in this repository so callers never need to think about it.
  *
  * fluent v0.8 supplies the host customer id (PMPro user id, as a string) on
@@ -60,9 +61,9 @@ class OrderRepository implements OrderRepositoryInterface {
 		$user_id = (int) ( $data->hostCustomerId ?? 0 );
 
 		// Vatly events store amounts in minor units. PMPro stores decimals.
-		$total    = $this->cents_to_decimal( $data->total, $data->currency );
-		$subtotal = $this->cents_to_decimal( $data->subtotal ?? $data->total, $data->currency );
-		$tax      = $this->cents_to_decimal( $this->tax_total( $data->taxSummary ), $data->currency );
+		$total    = $this->minor_to_decimal( $data->total, $data->currency );
+		$subtotal = $this->minor_to_decimal( $data->subtotal ?? $data->total, $data->currency );
+		$tax      = $this->minor_to_decimal( $this->tax_total( $data->taxSummary ), $data->currency );
 
 		// Token→success conversion (matching the right PMPro order via the
 		// `pmpro_order_code` we stamp into Vatly checkout metadata) is handled
@@ -149,17 +150,17 @@ class OrderRepository implements OrderRepositoryInterface {
 		$currency = $data->currency ?? $order->currency;
 
 		if ( $data->total !== null ) {
-			$update['total'] = $this->cents_to_decimal( $data->total, $currency );
+			$update['total'] = $this->minor_to_decimal( $data->total, $currency );
 			$format[]        = '%s';
 		}
 
 		if ( $data->subtotal !== null ) {
-			$update['subtotal'] = $this->cents_to_decimal( $data->subtotal, $currency );
+			$update['subtotal'] = $this->minor_to_decimal( $data->subtotal, $currency );
 			$format[]           = '%s';
 		}
 
 		if ( $data->taxSummary !== null ) {
-			$update['tax'] = $this->cents_to_decimal( $this->tax_total( $data->taxSummary ), $currency );
+			$update['tax'] = $this->minor_to_decimal( $this->tax_total( $data->taxSummary ), $currency );
 			$format[]      = '%s';
 		}
 
@@ -189,9 +190,9 @@ class OrderRepository implements OrderRepositoryInterface {
 		$currency       = strtoupper( (string) get_pmpro_membership_order_meta( $id, self::META_CURRENCY, true ) );
 		$currency       = $currency !== '' ? $currency : $this->default_currency();
 
-		$total    = $this->decimal_to_cents( (string) ( $row['total'] ?? '0' ), $currency );
-		$subtotal = $this->decimal_to_cents( (string) ( $row['subtotal'] ?? '0' ), $currency );
-		$tax      = $this->decimal_to_cents( (string) ( $row['tax'] ?? '0' ), $currency );
+		$total    = $this->decimal_to_minor( (string) ( $row['total'] ?? '0' ), $currency );
+		$subtotal = $this->decimal_to_minor( (string) ( $row['subtotal'] ?? '0' ), $currency );
+		$tax      = $this->decimal_to_minor( (string) ( $row['tax'] ?? '0' ), $currency );
 
 		return new OrderModel(
 			id: $id,
@@ -235,38 +236,34 @@ class OrderRepository implements OrderRepositoryInterface {
 
 		$total = 0;
 		foreach ( $summary->items as $item ) {
-			$total += $item->amount->toCents();
+			$total += $item->amount->toMinorUnits();
 		}
 
 		return $total;
 	}
 
 	/**
-	 * Cents → decimal-as-string, currency-aware. JPY and a few others have no
-	 * minor unit and PMPro stores them as whole numbers.
+	 * Minor units → decimal-as-string, with the currency's ISO 4217 decimals:
+	 * 2399 EUR → "23.99", 1234 JPY → "1234", 12345 BHD → "12.345".
 	 */
-	private function cents_to_decimal( int $cents, string $currency ): string {
-		$divisor = $this->minor_unit_divisor( $currency );
+	private function minor_to_decimal( int $minor, string $currency ): string {
+		$decimals = $this->currency_decimals( $currency );
 
-		if ( $divisor === 1 ) {
-			return (string) $cents;
-		}
-
-		return number_format( $cents / $divisor, 2, '.', '' );
+		return number_format( $minor / ( 10 ** $decimals ), $decimals, '.', '' );
 	}
 
-	private function decimal_to_cents( string $decimal, string $currency ): int {
-		$divisor = $this->minor_unit_divisor( $currency );
-
-		return (int) round( ( (float) $decimal ) * $divisor );
+	private function decimal_to_minor( string $decimal, string $currency ): int {
+		return (int) round( ( (float) $decimal ) * ( 10 ** $this->currency_decimals( $currency ) ) );
 	}
 
-	private function minor_unit_divisor( string $currency ): int {
-		$upper = strtoupper( $currency );
-		// Zero-decimal currencies per ISO 4217.
-		$zero_decimal = [ 'JPY', 'KRW', 'VND', 'CLP', 'PYG', 'XAF', 'XOF', 'BIF', 'DJF', 'GNF', 'RWF', 'UGX' ];
+	/**
+	 * The currency's decimals, from the same ICU data `Money::toMinorUnits()`
+	 * uses, so a stored amount always matches the minor units it came from.
+	 */
+	private function currency_decimals( string $currency ): int {
+		$formatter = new \NumberFormatter( 'en@currency=' . strtoupper( $currency ), \NumberFormatter::CURRENCY );
 
-		return in_array( $upper, $zero_decimal, true ) ? 1 : 100;
+		return (int) $formatter->getAttribute( \NumberFormatter::FRACTION_DIGITS );
 	}
 
 	/**
