@@ -64,7 +64,7 @@ if ( ! class_exists( 'PMProGateway_vatly', false ) && class_exists( 'PMProGatewa
 
 		public static function get_description_for_gateway_settings() {
 			return esc_html__(
-				'Vatly is the merchant of record for your memberships. We handle EU VAT (every country, every rate, every recurring renewal), accept cards, PayPal, iDEAL, Apple Pay and SEPA, and issue compliant invoices. Your site shows the all-in price; we handle the VAT split.',
+				'Vatly is the merchant of record for your memberships. We handle EU VAT (every country, every rate, every recurring renewal), accept cards, iDEAL, Apple Pay and SEPA, and issue compliant invoices. Your site shows the all-in price; we handle the VAT split.',
 				'vatly-pmpro'
 			);
 		}

@@ -14,7 +14,7 @@ Sell PMPro memberships through Vatly, the European Merchant of Record for AI, so
 
 Vatly is the European Merchant of Record for AI, software and digital products, paid memberships included. It is the legal seller on every sale and handles payments, tax and compliance. This plugin adds Vatly as a gateway option to Paid Memberships Pro, so:
 
-* Your customers pay at Vatly's hosted checkout (cards, PayPal, iDEAL, Apple Pay, SEPA).
+* Your customers pay at Vatly's hosted checkout (cards, iDEAL, Apple Pay, SEPA). PayPal is in progress, expected in Q1 2027.
 * Vatly collects VAT per country, applies the right rate, and issues compliant invoices as the seller.
 * PMPro continues to handle membership levels, content gating, member dashboards and discount codes.
 * Webhooks sync subscription state — levels are assigned on payment and revoked on cancellation.
@@ -39,7 +39,7 @@ The price on the Vatly plan you map to a level, not the PMPro level price. Set b
 
 = What payment methods are supported? =
 
-Cards, PayPal, iDEAL, Apple Pay, SEPA, and a growing list — Vatly enables them per merchant via the hosted checkout.
+Cards, iDEAL, Apple Pay, SEPA, and a growing list — Vatly enables them per merchant via the hosted checkout. PayPal is in progress, expected in Q1 2027.
 
 = Where can I report bugs or request features? =
 

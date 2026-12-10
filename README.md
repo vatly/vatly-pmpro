@@ -26,7 +26,8 @@ across countries, currencies and recurring renewals) is structurally hard.
 This plugin removes the problem by making **Vatly the merchant of record** for
 your memberships:
 
-- Vatly hosts the checkout (cards, PayPal, iDEAL, Apple Pay, SEPA, …).
+- Vatly hosts the checkout (cards, iDEAL, Apple Pay, SEPA, …). PayPal is in
+  progress, expected in Q1 2027.
 - Vatly charges, collects VAT, splits it correctly per country / rate / rule,
   and issues compliant invoices as the seller.
 - Webhooks sync subscription state back to PMPro: levels are assigned on
@@ -223,11 +224,12 @@ discounted total to Vatly. Vatly's own coupon system isn't surfaced through
 PMPro yet (separate roadmap item).
 
 **Can I switch existing Stripe / PayPal members to Vatly?**
-Realistically no — and we don't try. New subscriptions go to Vatly, existing
-ones keep billing through whatever they started on. Switching a live
-subscription between gateways means refunding + re-collecting, which most
-PMPro merchants won't accept. Treat this as a **new-customer-only**
-acquisition path.
+The plugin doesn't move them for you: new subscriptions go to Vatly, and
+existing ones keep billing through the gateway they started on. We can help
+migrate your members' existing PayPal, SEPA Direct Debit and credit card
+mandates to Vatly, so they don't have to enter their payment details again.
+[Contact us](mailto:hello@vatly.com) before you start and we'll plan the move
+with you.
 
 **What's not yet supported?**
 - Vatly-side refunds triggered from the PMPro admin order screen
