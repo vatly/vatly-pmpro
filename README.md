@@ -26,7 +26,8 @@ across countries, currencies and recurring renewals) is structurally hard.
 This plugin removes the problem by making **Vatly the merchant of record** for
 your memberships:
 
-- Vatly hosts the checkout (cards, PayPal, iDEAL, Apple Pay, SEPA, …).
+- Vatly hosts the checkout (cards, iDEAL, Apple Pay, SEPA, …). PayPal is in
+  progress, expected in Q1 2027.
 - Vatly charges, collects VAT, splits it correctly per country / rate / rule,
   and issues compliant invoices as the seller.
 - Webhooks sync subscription state back to PMPro: levels are assigned on
