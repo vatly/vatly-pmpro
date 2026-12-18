@@ -72,7 +72,9 @@ your memberships:
 Sites that manage plugins with Composer (Bedrock with `composer/installers`,
 for example) can require the plugin from
 [Packagist](https://packagist.org/packages/vatly/vatly-pmpro). Its
-dependencies are alpha releases, so allow alpha packages first:
+`vatly/vatly-fluent-php` dependency is an alpha release, so allow alpha
+packages first. `prefer-stable` keeps the stable `vatly/vatly-api-php` SDK and
+your other dependencies on stable releases:
 
 ```bash
 composer config minimum-stability alpha
